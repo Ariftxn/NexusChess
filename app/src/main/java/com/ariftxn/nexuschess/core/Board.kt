@@ -32,7 +32,12 @@ class Board(
         fun fromFen(fen: String): Board {
             val fields = fen.trim().split(Regex("\\s+"))
             require(fields.size == 6) { "FEN must contain exactly six fields." }
-            val (placement, turnStr, castlingStr, epStr, halfStr, fullStr) = fields
+            val placement = fields[0]
+            val turnStr = fields[1]
+            val castlingStr = fields[2]
+            val epStr = fields[3]
+            val halfStr = fields[4]
+            val fullStr = fields[5]
             require(turnStr == "w" || turnStr == "b") { "Invalid FEN active color." }
             if (castlingStr != "-") {
                 require(castlingStr.all { it in "KQkq" } && castlingStr.toSet().size == castlingStr.length) {
@@ -373,7 +378,7 @@ class Board(
             next[rookFrom] = '.'
         }
 
-        val rights = castling.toMutableSet()
+        val rights = castling.toSet().toMutableSet()
         if (piece == 'K') { rights.remove('K'); rights.remove('Q') }
         if (piece == 'k') { rights.remove('k'); rights.remove('q') }
         fun dropRookRight(sq: Int) {
