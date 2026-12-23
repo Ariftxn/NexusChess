@@ -1,12 +1,18 @@
 package com.ariftxn.nexuschess.ui
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ariftxn.nexuschess.core.Board
 import com.ariftxn.nexuschess.core.Move
 import com.ariftxn.nexuschess.core.PgnParser
-import com.ariftxn.nexuschess.data.ArchivedGame
-import com.ariftxn.nexuschess.data.ChessComApi
+import com.ariftxn.nexuschess.connected.chesscom.ApiResult
+import com.ariftxn.nexuschess.connected.chesscom.ChessComPublicRepository
+import com.ariftxn.nexuschess.connected.chesscom.CompletedGameSummary
+import com.ariftxn.nexuschess.connected.chesscom.ConnectedProfile
+import com.ariftxn.nexuschess.connected.chesscom.GameTimeClass
+import com.ariftxn.nexuschess.connected.history.LocalGameHistoryStore
+import com.ariftxn.nexuschess.connected.settings.ConnectionSettingsStore
 import com.ariftxn.nexuschess.engine.CandidateMove
 import com.ariftxn.nexuschess.engine.SearchResult
 import com.ariftxn.nexuschess.engine.Searcher
@@ -53,13 +59,19 @@ data class UiState(
     val blackLabel: String = "Hitam",
     val isLoadingArchive: Boolean = false,
     val archiveError: String? = null,
-    val archiveGames: List<ArchivedGame> = emptyList()
+    val archiveGames: List<CompletedGameSummary> = emptyList(),
+    val connectedProfile: ConnectedProfile? = null,
+    val savedUsername: String = "",
+    val timeClassFilter: GameTimeClass = GameTimeClass.ALL
 ) {
     val currentBoard: Board get() = boards[currentIndex.coerceIn(0, boards.lastIndex)]
     val lastMove: Move? get() = if (currentIndex > 0) moves.getOrNull(currentIndex - 1) else null
 }
 
-class MainViewModel : ViewModel() {
+class MainViewModel(application: Application) : AndroidViewModel(application) {
+    private val chessRepo = ChessComPublicRepository()
+    private val settingsStore = ConnectionSettingsStore(application)
+    private val historyStore = LocalGameHistoryStore(application)
     private val searcher = Searcher()
     private var searchJob: Job? = null
 
@@ -67,6 +79,12 @@ class MainViewModel : ViewModel() {
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     init {
+        _state.update {
+            it.copy(
+                savedUsername = settingsStore.publicUsername,
+                timeClassFilter = settingsStore.defaultTimeClassFilter
+            )
+        }
         triggerAnalysisIfNeeded()
     }
 
@@ -411,38 +429,63 @@ class MainViewModel : ViewModel() {
         }
     }
 
-    fun fetchChessComArchive(username: String) {
+    fun setTimeClassFilter(filter: GameTimeClass) {
+        settingsStore.defaultTimeClassFilter = filter
+        _state.update { it.copy(timeClassFilter = filter) }
+    }
+
+    fun fetchChessComArchive(username: String, filter: GameTimeClass = _state.value.timeClassFilter) {
+        val clean = username.trim()
+        if (clean.isEmpty()) return
+        settingsStore.publicUsername = clean
+        settingsStore.defaultTimeClassFilter = filter
         viewModelScope.launch {
-            _state.update { it.copy(isLoadingArchive = true, archiveError = null) }
-            runCatching {
-                ChessComApi.fetchRecentFinishedGames(username)
-            }.onSuccess { list ->
-                _state.update {
-                    it.copy(
-                        isLoadingArchive = false,
-                        archiveGames = list,
-                        archiveError = if (list.isEmpty()) "Belum ada game selesai di 2 bulan terakhir." else null
-                    )
+            _state.update {
+                it.copy(
+                    isLoadingArchive = true,
+                    archiveError = null,
+                    savedUsername = clean,
+                    timeClassFilter = filter
+                )
+            }
+            val profileRes = chessRepo.fetchProfileWithStats(clean)
+            val gamesRes = chessRepo.fetchRecentCompletedGames(clean, filter = filter, maxMonths = 2)
+            val profile = (profileRes as? ApiResult.Success)?.data
+            when (gamesRes) {
+                is ApiResult.Success -> {
+                    settingsStore.lastSyncEpochMs = System.currentTimeMillis()
+                    _state.update {
+                        it.copy(
+                            isLoadingArchive = false,
+                            connectedProfile = profile ?: it.connectedProfile,
+                            archiveGames = gamesRes.data,
+                            archiveError = null
+                        )
+                    }
                 }
-            }.onFailure { exc ->
-                _state.update {
-                    it.copy(
-                        isLoadingArchive = false,
-                        archiveError = exc.message ?: "Gagal mengambil data arsip Chess.com."
-                    )
+                is ApiResult.Failure -> {
+                    _state.update {
+                        it.copy(
+                            isLoadingArchive = false,
+                            connectedProfile = profile ?: it.connectedProfile,
+                            archiveGames = emptyList(),
+                            archiveError = gamesRes.error.userMessage
+                        )
+                    }
                 }
             }
         }
     }
 
-    fun loadArchivedGame(game: ArchivedGame, targetUsername: String) {
+    fun loadArchivedGame(game: CompletedGameSummary, targetUsername: String) {
         val cleanTarget = targetUsername.trim().lowercase()
         val playBlackPerspective = game.blackUsername.lowercase() == cleanTarget
         val res = importPgn(
             game.pgn,
-            title = "${game.timeClass.uppercase()} • ${game.whiteUsername} vs ${game.blackUsername}"
+            title = "${game.timeClass.displayName} • ${game.whiteUsername} vs ${game.blackUsername}"
         )
         res.onSuccess {
+            historyStore.upsertFromChessCom(game)
             _state.update {
                 it.copy(
                     flipped = playBlackPerspective,

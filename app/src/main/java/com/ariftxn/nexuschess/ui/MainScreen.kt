@@ -68,7 +68,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
-import com.ariftxn.nexuschess.data.ArchivedGame
+import com.ariftxn.nexuschess.connected.chesscom.CompletedGameSummary
+import com.ariftxn.nexuschess.connected.chesscom.GameTimeClass
 import com.ariftxn.nexuschess.engine.CandidateMove
 import com.ariftxn.nexuschess.engine.formatScore
 import com.ariftxn.nexuschess.ui.components.ChessBoardView
@@ -105,7 +106,7 @@ fun MainScreen(viewModel: MainViewModel) {
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "NexusChess v0.2.0",
+                    text = "NexusChess v1.0.0",
                     color = TextMain,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
@@ -539,9 +540,9 @@ private fun ChessComArchiveDialog(
     initialUsername: String,
     isLoading: Boolean,
     error: String?,
-    games: List<ArchivedGame>,
+    games: List<CompletedGameSummary>,
     onFetch: (String) -> Unit,
-    onSelectGame: (ArchivedGame) -> Unit,
+    onSelectGame: (CompletedGameSummary) -> Unit,
     onDismiss: () -> Unit
 ) {
     var username by remember { mutableStateOf(initialUsername) }
@@ -589,7 +590,7 @@ private fun ChessComArchiveDialog(
                         .heightIn(max = 260.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    items(games, key = { it.id }) { g ->
+                    items(games, key = { it.gameId }) { g ->
                         Surface(
                             color = BgCardAlt,
                             shape = RoundedCornerShape(8.dp),
@@ -608,7 +609,7 @@ private fun ChessComArchiveDialog(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "${g.timeClass.uppercase()} • ${g.whiteResult} / ${g.blackResult}",
+                                    text = "${g.timeClass.displayName.uppercase()} • ${g.whiteResult} / ${g.blackResult}",
                                     color = TextMuted,
                                     fontSize = 11.sp
                                 )
