@@ -27,7 +27,8 @@ import kotlinx.coroutines.withContext
 
 enum class AppMode(val label: String) {
     ANALYZE("Analisis"),
-    PLAY("Lawan Nexus")
+    PLAY("Lawan Nexus"),
+    CHESS_COM("Chess.com")
 }
 
 data class PendingPromotion(

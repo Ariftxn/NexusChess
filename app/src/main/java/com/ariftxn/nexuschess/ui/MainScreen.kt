@@ -73,6 +73,7 @@ import com.ariftxn.nexuschess.connected.chesscom.GameTimeClass
 import com.ariftxn.nexuschess.engine.CandidateMove
 import com.ariftxn.nexuschess.engine.formatScore
 import com.ariftxn.nexuschess.ui.components.ChessBoardView
+import com.ariftxn.nexuschess.ui.components.ChessComWebView
 import com.ariftxn.nexuschess.ui.theme.ArrowPrimaryCyan
 import com.ariftxn.nexuschess.ui.theme.ArrowSecondaryGold
 import com.ariftxn.nexuschess.ui.theme.ArrowTertiaryRed
@@ -145,7 +146,11 @@ fun MainScreen(viewModel: MainViewModel) {
                     label = { Text(mode.label, fontSize = 12.sp) },
                     leadingIcon = {
                         Icon(
-                            imageVector = if (mode == AppMode.ANALYZE) Icons.Rounded.AutoAwesome else Icons.Rounded.SportsEsports,
+                            imageVector = when (mode) {
+                                AppMode.ANALYZE -> Icons.Rounded.AutoAwesome
+                                AppMode.PLAY -> Icons.Rounded.SportsEsports
+                                AppMode.CHESS_COM -> Icons.Rounded.Public
+                            },
                             contentDescription = null,
                             modifier = Modifier.size(16.dp)
                         )
@@ -170,6 +175,9 @@ fun MainScreen(viewModel: MainViewModel) {
             }
         }
 
+        if (state.mode == AppMode.CHESS_COM) {
+            ChessComWebView(modifier = Modifier.weight(1f).fillMaxWidth())
+        } else {
         // Bar nama pemain atas
         PlayerBar(
             name = if (state.flipped) state.whiteLabel else state.blackLabel,
@@ -392,6 +400,7 @@ fun MainScreen(viewModel: MainViewModel) {
             }
         }
         Spacer(Modifier.height(16.dp))
+        }
     }
 
     // Dialog Promosi Pion
