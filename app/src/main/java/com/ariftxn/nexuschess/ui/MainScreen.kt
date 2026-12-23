@@ -144,7 +144,7 @@ fun MainScreen(viewModel: MainViewModel) {
                 FilterChip(
                     selected = state.mode == mode,
                     onClick = { viewModel.setMode(mode) },
-                    label = { Text(mode.label, fontSize = 12.sp) },
+                    label = { Text(mode.label, fontSize = 12.sp, maxLines = 1, softWrap = false) },
                     leadingIcon = {
                         Icon(
                             imageVector = when (mode) {
